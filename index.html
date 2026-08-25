@@ -137,6 +137,15 @@
   .ex .exmeta b{color:var(--ink);font-weight:600;}
   .ex .exnote{font-size:.73rem;color:var(--ink-dim);font-style:italic;line-height:1.4;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);}
   .acc-vol{font-size:.7rem;color:var(--ink-dim);margin-top:9px;text-align:right;font-style:italic;}
+
+  /* ---- consigliato ---- */
+  .reco{background:linear-gradient(135deg,var(--panel2),var(--panel));border:1px solid var(--accent);border-radius:14px;padding:14px 15px;margin-bottom:16px;display:flex;align-items:center;gap:13px;}
+  .reco .ico{width:42px;height:42px;border-radius:11px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:1.4rem;background:var(--accent);color:var(--accent-ink);font-weight:800;}
+  .reco .body{flex:1;min-width:0;}
+  .reco .lbl{font-size:.62rem;text-transform:uppercase;letter-spacing:.6px;color:var(--accent);font-weight:700;margin-bottom:2px;}
+  .reco .grp{font-family:var(--f-display);font-size:1.15rem;font-weight:700;line-height:1.1;display:flex;align-items:center;gap:8px;}
+  .reco .grp .sw{width:12px;height:12px;border-radius:3px;flex:0 0 auto;}
+  .reco .why{font-size:.72rem;color:var(--ink-dim);margin-top:4px;line-height:1.4;}
 </style>
 </head>
 <body>
@@ -152,6 +161,8 @@
 </div>
 
 <div class="view active" id="viewCal">
+
+<div id="recoBox"></div>
 
 <div class="cal-head">
   <button class="nav-btn" id="prev">‹</button>
@@ -410,6 +421,7 @@ function render(){
     grid.appendChild(cell);
   }
   renderCounters();
+  renderReco();
   renderStreak();
 }
 
@@ -442,6 +454,105 @@ function renderCounters(){
       </span>`;
     list.appendChild(row);
   });
+}
+
+// gruppi parte alta considerati dal consigliato (no gambe, no riposo)
+const UPPER=[
+  {group:'petto',  cls:'petto',   label:'Petto',   keys:['petto1','petto2']},
+  {group:'dorso',  cls:'dorso',   label:'Schiena', keys:['dorso1','dorso2']},
+  {group:'spalle', cls:'spalle',  label:'Spalle',  keys:['spalle1','spalle2']},
+  {group:'braccia',cls:'braccia', label:'Braccia', keys:['braccia1','braccia2']},
+];
+// conflitti: se l'ULTIMA seduta fatta è X, questi gruppi arrivano pre-affaticati
+const CONFLICT={
+  petto:   ['spalle','braccia'],   // spinta -> deltoide ant. + tricipite
+  spalle:  ['petto','braccia'],    // spinta -> deltoide ant. + tricipite
+  dorso:   ['braccia'],            // tirata -> bicipite
+  braccia: [],
+  gambe:   [],
+  riposo:  [],
+};
+const CONFLICT_REASON={
+  petto:'il petto ha già affaticato tricipiti e deltoide anteriore',
+  spalle:'le spalle hanno già affaticato tricipiti e deltoide anteriore',
+  dorso:'la schiena ha già affaticato i bicipiti',
+};
+// margine (ore) oltre il quale un gruppo in conflitto viene proposto lo stesso
+const OVERRIDE_MARGIN=36;
+
+function lastUpperEntry(){
+  // ultima seduta di parte alta in assoluto (per capire il conflitto)
+  let last=null;
+  data.forEach(e=>{
+    const u=UPPER.find(m=>m.keys.includes(e.type));
+    if(u){const t=new Date(e.dt);if(!last||t>last.t)last={t,group:u.group};}
+  });
+  return last;
+}
+
+function renderReco(){
+  const box=document.getElementById('recoBox');
+  const now=new Date();
+  // ore trascorse per ogni gruppo di parte alta
+  const rank=UPPER.map(m=>{
+    const entries=data.filter(e=>m.keys.includes(e.type));
+    let last=null;entries.forEach(e=>{const t=new Date(e.dt);if(!last||t>last)last=t;});
+    return {...m, hours: last? (now-last)/3600000 : Infinity, ever: !!last};
+  }).sort((a,b)=>b.hours-a.hours); // più in ritardo prima
+
+  // se non c'è alcuno storico
+  if(data.length===0){
+    box.innerHTML=`<div class="reco"><div class="ico">›</div><div class="body">
+      <div class="lbl">Prossimo consigliato</div>
+      <div class="grp">Inizia quando vuoi</div>
+      <div class="why">Registra il primo allenamento: da lì calcolo cosa ti conviene fare dopo.</div>
+    </div></div>`;
+    return;
+  }
+
+  const last=lastUpperEntry();
+  const lastGroup=last?last.group:null;
+  const blocked=lastGroup?(CONFLICT[lastGroup]||[]):[];
+
+  const top=rank[0];
+  let chosen=top, note='', overridden=false;
+
+  if(lastGroup && blocked.includes(top.group)){
+    // il primo in classifica è in conflitto: cerco il primo non in conflitto
+    const alt=rank.find(r=>!blocked.includes(r.group));
+    if(alt){
+      // override morbido: se il top è MOLTO più in ritardo dell'alternativa, tengo il top
+      if(top.hours!==Infinity && alt.hours!==Infinity && (top.hours-alt.hours)>=OVERRIDE_MARGIN){
+        chosen=top;overridden=true;
+      }else if(top.hours===Infinity && alt.ever){
+        // top mai fatto ma alt sì: top vince (mai allenato = massima priorità)
+        chosen=top;overridden=true;
+      }else{
+        chosen=alt;
+      }
+    }
+  }
+
+  // costruzione testo del "perché"
+  const hLbl=chosen.hours===Infinity?'mai registrato':Math.floor(chosen.hours)+'h fa';
+  if(chosen.hours===Infinity){
+    note=`È l'unico gruppo che non hai ancora tracciato: massima priorità.`;
+  }else if(overridden){
+    note=`È il più in ritardo (${hLbl}) e nettamente più degli altri, quindi conviene farlo ora anche se ${CONFLICT_REASON[lastGroup]||'l\'ultima seduta era vicina'}. Se lo senti affaticato, prendi il secondo in lista.`;
+  }else if(lastGroup && blocked.includes(top.group) && chosen.group!==top.group){
+    note=`Il gruppo più in ritardo sarebbe ${top.label}, ma ${CONFLICT_REASON[lastGroup]||''}: meglio ${chosen.label} (${hLbl}), che parte fresco.`;
+  }else{
+    note=`È il gruppo più in ritardo (${hLbl}). Nessun conflitto con l'ultima seduta.`;
+  }
+
+  box.innerHTML=`<div class="reco">
+    <div class="ico">›</div>
+    <div class="body">
+      <div class="lbl">Prossimo consigliato</div>
+      <div class="grp"><span class="sw" style="background:${CLS_COLOR[chosen.cls]}"></span>${chosen.label}</div>
+      <div class="why">${note}</div>
+    </div>
+  </div>`;
 }
 
 function renderStreak(){
