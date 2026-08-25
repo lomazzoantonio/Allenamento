@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#16130f">
+<title>Diario Allenamenti</title>
+<style>
+  :root{
+    --bg:#16130f;
+    --panel:#1f1b16;
+    --panel2:#282219;
+    --ink:#f2ede3;
+    --ink-dim:#a89e8c;
+    --line:#38301f;
+    --accent:#e0a63c;      /* ottone */
+    --accent-ink:#16130f;
+    --green:#4f9d5d;
+    --yellow:#d8a838;
+    --red:#c85a4a;
+    --rest:#5a6b78;        /* riposo: blu-ardesia */
+    --petto:#c0503f;
+    --dorso:#3f7fb0;
+    --spalle:#c78a1e;
+    --braccia:#8a5aa8;
+    --gambe:#3f9464;
+    --radius:14px;
+    --f-display:'Georgia','Times New Roman',serif;
+    --f-body:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);}
+  body{padding:14px 12px 40px;max-width:560px;margin:0 auto;}
+
+  header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;}
+  header h1{font-family:var(--f-display);font-weight:700;font-size:1.45rem;margin:0;letter-spacing:.3px;}
+  header .sub{font-size:.72rem;color:var(--ink-dim);letter-spacing:.5px;text-transform:uppercase;}
+
+  /* ---- calendario ---- */
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;}
+  .cal-head .month{font-family:var(--f-display);font-size:1.1rem;font-weight:700;text-transform:capitalize;}
+  .nav-btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);width:38px;height:38px;border-radius:10px;font-size:1.2rem;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .nav-btn:active{background:var(--accent);color:var(--accent-ink);}
+  .today-btn{background:none;border:1px solid var(--line);color:var(--ink-dim);border-radius:10px;padding:8px 12px;font-size:.78rem;cursor:pointer;}
+
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;}
+  .dow{text-align:center;font-size:.66rem;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.4px;padding-bottom:2px;}
+  .cell{aspect-ratio:1/1.15;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 3px 3px;display:flex;flex-direction:column;cursor:pointer;overflow:hidden;position:relative;}
+  .cell.empty{background:transparent;border-color:transparent;cursor:default;}
+  .cell .dnum{font-size:.72rem;color:var(--ink-dim);font-weight:600;line-height:1;}
+  .cell.today{border-color:var(--accent);border-width:1.5px;}
+  .cell.today .dnum{color:var(--accent);}
+  .tags{display:flex;flex-direction:column;gap:2px;margin-top:2px;overflow:hidden;}
+  .tag{font-size:.56rem;font-weight:700;color:#fff;border-radius:4px;padding:1px 3px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .tag.rest{background:var(--rest);}
+  .tag.petto{background:var(--petto);}
+  .tag.dorso{background:var(--dorso);}
+  .tag.spalle{background:var(--spalle);}
+  .tag.braccia{background:var(--braccia);}
+  .tag.gambe{background:var(--gambe);}
+  .more{font-size:.55rem;color:var(--ink-dim);}
+
+  /* ---- contatori ---- */
+  .counters{margin-top:22px;}
+  .counters h2{font-family:var(--f-display);font-size:1rem;margin:0 0 4px;font-weight:700;}
+  .counters .hint{font-size:.72rem;color:var(--ink-dim);margin:0 0 12px;}
+  .ctr{display:flex;align-items:center;gap:11px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:8px;border-left-width:4px;}
+  .ctr .name{font-weight:700;font-size:.92rem;flex:0 0 82px;}
+  .ctr .bar{flex:1;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;}
+  .ctr .bar span{display:block;height:100%;border-radius:3px;transition:width .4s ease;}
+  .ctr .time{flex:0 0 auto;text-align:right;min-width:74px;}
+  .ctr .time .h{font-weight:700;font-size:1rem;font-variant-numeric:tabular-nums;}
+  .ctr .time .lbl{font-size:.6rem;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.3px;}
+  .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;}
+  .dot.green{background:var(--green);}
+  .dot.yellow{background:var(--yellow);}
+  .dot.red{background:var(--red);}
+  .dot.none{background:#4a4234;}
+
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.68rem;color:var(--ink-dim);margin-top:10px;padding:0 2px;}
+  .legend span{display:flex;align-items:center;gap:5px;}
+  .legend .dot{width:8px;height:8px;}
+
+  /* ---- backup ---- */
+  .tools{display:flex;gap:8px;margin-top:24px;}
+  .tools button{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--ink-dim);border-radius:10px;padding:11px;font-size:.8rem;cursor:pointer;}
+  .tools button:active{background:var(--accent);color:var(--accent-ink);}
+
+  /* ---- modale ---- */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:flex-end;justify-content:center;z-index:20;}
+  .overlay.on{display:flex;}
+  .sheet{background:var(--panel);width:100%;max-width:560px;border-radius:20px 20px 0 0;border-top:1px solid var(--line);padding:18px 16px calc(18px + env(safe-area-inset-bottom));animation:up .22s ease;}
+  @keyframes up{from{transform:translateY(100%);}to{transform:translateY(0);}}
+  .sheet h3{font-family:var(--f-display);margin:0 0 3px;font-size:1.15rem;}
+  .sheet .date-lbl{font-size:.76rem;color:var(--ink-dim);margin-bottom:14px;}
+  .picker{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-bottom:14px;}
+  .opt{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;padding:11px 8px;font-size:.85rem;font-weight:600;cursor:pointer;text-align:left;display:flex;align-items:center;gap:7px;}
+  .opt .swatch{width:11px;height:11px;border-radius:3px;flex:0 0 auto;}
+  .opt.sel{border-color:var(--accent);background:var(--panel2);box-shadow:inset 0 0 0 1px var(--accent);}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:.72rem;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px;}
+  .field input{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px;font-size:.95rem;font-family:var(--f-body);}
+  .existing{margin-bottom:12px;}
+  .existing .row{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:6px;font-size:.83rem;}
+  .existing .row .sw{width:10px;height:10px;border-radius:3px;flex:0 0 auto;}
+  .existing .row .t{color:var(--ink-dim);font-size:.74rem;margin-left:auto;}
+  .existing .row .del{background:none;border:none;color:var(--red);font-size:1.1rem;cursor:pointer;padding:0 4px;}
+  .sheet-actions{display:flex;gap:9px;margin-top:4px;}
+  .sheet-actions button{flex:1;border-radius:11px;padding:13px;font-size:.9rem;font-weight:700;cursor:pointer;border:none;}
+  .btn-save{background:var(--accent);color:var(--accent-ink);}
+  .btn-cancel{background:var(--panel2);color:var(--ink-dim);border:1px solid var(--line);}
+  .empty-note{font-size:.75rem;color:var(--ink-dim);font-style:italic;margin-bottom:12px;}
+
+  /* ---- tab bar ---- */
+  .tabbar{display:flex;gap:6px;margin-bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;}
+  .tabbar button{flex:1;background:none;border:none;color:var(--ink-dim);font-family:var(--f-body);font-size:.9rem;font-weight:700;padding:10px;border-radius:9px;cursor:pointer;}
+  .tabbar button.active{background:var(--accent);color:var(--accent-ink);}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  /* ---- schede ---- */
+  .sched-intro{font-size:.74rem;color:var(--ink-dim);margin:0 0 14px;line-height:1.5;}
+  .acc{border:1px solid var(--line);border-radius:12px;margin-bottom:9px;overflow:hidden;background:var(--panel);border-left-width:4px;}
+  .acc-head{display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer;user-select:none;}
+  .acc-head .sw{width:12px;height:12px;border-radius:3px;flex:0 0 auto;}
+  .acc-head .ttl{font-weight:700;font-size:.98rem;font-family:var(--f-display);}
+  .acc-head .foc{font-size:.68rem;color:var(--ink-dim);margin-left:2px;}
+  .acc-head .chev{margin-left:auto;color:var(--ink-dim);font-size:1.1rem;transition:transform .2s;}
+  .acc.open .chev{transform:rotate(90deg);}
+  .acc-body{display:none;padding:0 12px 12px;}
+  .acc.open .acc-body{display:block;}
+  .ex{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;}
+  .ex .exhead{display:flex;align-items:baseline;gap:8px;margin-bottom:3px;}
+  .ex .exnum{font-weight:800;color:var(--accent);font-size:.8rem;flex:0 0 auto;}
+  .ex .exname{font-weight:700;font-size:.9rem;line-height:1.25;}
+  .ex .exmeta{display:flex;flex-wrap:wrap;gap:5px 10px;font-size:.72rem;color:var(--ink-dim);margin:5px 0 0;}
+  .ex .exmeta b{color:var(--ink);font-weight:600;}
+  .ex .exnote{font-size:.73rem;color:var(--ink-dim);font-style:italic;line-height:1.4;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);}
+  .acc-vol{font-size:.7rem;color:var(--ink-dim);margin-top:9px;text-align:right;font-style:italic;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Diario Allenamenti</h1>
+  <span class="sub" id="streak"></span>
+</header>
+
+<div class="tabbar">
+  <button id="tabCal" class="active">Calendario</button>
+  <button id="tabSched">Schede</button>
+</div>
+
+<div class="view active" id="viewCal">
+
+<div class="cal-head">
+  <button class="nav-btn" id="prev">‹</button>
+  <div class="month" id="monthLabel"></div>
+  <button class="nav-btn" id="next">›</button>
+</div>
+<button class="today-btn" id="goToday">Oggi</button>
+
+<div class="grid" id="dowRow"></div>
+<div class="grid" id="calGrid" style="margin-top:5px;"></div>
+
+<div class="counters">
+  <h2>Da quanto non alleni…</h2>
+  <p class="hint">Ore trascorse dall'ultima volta per ogni gruppo. Il pallino segnala se sei nella finestra giusta.</p>
+  <div id="counterList"></div>
+  <div class="legend">
+    <span><i class="dot green"></i> In finestra</span>
+    <span><i class="dot yellow"></i> In ritardo</span>
+    <span><i class="dot red"></i> Troppo tempo</span>
+    <span><i class="dot none"></i> Mai registrato</span>
+  </div>
+</div>
+
+<div class="tools">
+  <button id="exportBtn">Esporta backup</button>
+  <button id="importBtn">Importa backup</button>
+  <input type="file" id="importFile" accept="application/json" style="display:none;">
+</div>
+
+</div><!-- /viewCal -->
+
+<div class="view" id="viewSched">
+  <p class="sched-intro">Le tue 9 sedute a rotazione. Tocca una scheda per aprirla. Doppia frequenza su tutti i gruppi tranne le gambe.</p>
+  <div id="schedList"></div>
+</div>
+
+<!-- modale -->
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <h3 id="sheetTitle">Aggiungi</h3>
+    <div class="date-lbl" id="sheetDate"></div>
+
+    <div class="existing" id="existingWrap"></div>
+
+    <div class="picker" id="picker"></div>
+
+    <div class="field">
+      <label>Data e ora</label>
+      <input type="datetime-local" id="dtInput">
+    </div>
+
+    <div class="sheet-actions">
+      <button class="btn-cancel" id="cancelBtn">Chiudi</button>
+      <button class="btn-save" id="saveBtn">Salva allenamento</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const GROUPS = [
+  {key:'petto1',  cls:'petto',   label:'Petto 1',   group:'petto'},
+  {key:'petto2',  cls:'petto',   label:'Petto 2',   group:'petto'},
+  {key:'dorso1',  cls:'dorso',   label:'Dorso 1',   group:'dorso'},
+  {key:'dorso2',  cls:'dorso',   label:'Dorso 2',   group:'dorso'},
+  {key:'spalle1', cls:'spalle',  label:'Spalle 1',  group:'spalle'},
+  {key:'spalle2', cls:'spalle',  label:'Spalle 2',  group:'spalle'},
+  {key:'braccia1',cls:'braccia', label:'Braccia 1', group:'braccia'},
+  {key:'braccia2',cls:'braccia', label:'Braccia 2', group:'braccia'},
+  {key:'gambe',   cls:'gambe',   label:'Gambe',     group:'gambe'},
+  {key:'riposo',  cls:'rest',    label:'Riposo',    group:'riposo'},
+];
+// gruppi muscolari per il contatore (riposo incluso come richiesto)
+const MUSCLE = [
+  {group:'petto',  cls:'petto',   label:'Petto',   keys:['petto1','petto2'],   green:96,  yellow:144},
+  {group:'dorso',  cls:'dorso',   label:'Schiena', keys:['dorso1','dorso2'],   green:96,  yellow:144},
+  {group:'spalle', cls:'spalle',  label:'Spalle',  keys:['spalle1','spalle2'], green:96,  yellow:144},
+  {group:'braccia',cls:'braccia', label:'Braccia', keys:['braccia1','braccia2'],green:96, yellow:144},
+  {group:'gambe',  cls:'gambe',   label:'Gambe',   keys:['gambe'],             green:168, yellow:216},
+  {group:'riposo', cls:'rest',    label:'Riposo',  keys:['riposo'],            green:9999, yellow:99999},
+];
+const CLS_COLOR = {petto:'#c0503f',dorso:'#3f7fb0',spalle:'#c78a1e',braccia:'#8a5aa8',gambe:'#3f9464',rest:'#5a6b78'};
+const STORE='diario_allenamenti_v1';
+const DOW=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+const MONTHS=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+
+// ---- schede complete ----
+const SCHEDE=[
+ {key:'petto1',cls:'petto',label:'Petto 1',focus:'Forza / Spinta',vol:'~13 serie · 40-45 min + cardio',
+  ex:[
+   {n:1,name:'Chest Press orizzontale',macc:'GO-S13 Chest Press',presa:'Media',sr:'4 × 6-8',rec:'2 min',note:'Sostituto sicuro della panca piana. A cedimento senza rischi. Gomiti non oltre la linea del busto.'},
+   {n:2,name:'Supine Bench Press',macc:'MG-PL13 (piastre)',presa:'Neutra',sr:'3 × 8-10',rec:'2 min',note:'Presa neutra: protegge la spalla sotto carico e permette di spingere bene. Gomiti ~45°, non aperti.'},
+   {n:3,name:'Vertical Bench Press (inclinata)',macc:'MG-PL12 (piastre)',presa:'Neutra',sr:'3 × 8-10',rec:'90 sec',note:'Priorità clavicolare (parte alta). La neutra centra meglio l\'alto e scarica il deltoide anteriore.'},
+   {n:4,name:'Croci ai cavi bassi → alto',macc:'G3-MS20 Cable Crossover',presa:'—',sr:'3 × 12-15',rec:'60-75 sec',note:'Cavi da posizione bassa verso l\'alto e al centro: finisce la parte clavicolare in allungamento.'},
+  ]},
+ {key:'petto2',cls:'petto',label:'Petto 2',focus:'Ipertrofia / Isolamento',vol:'~14 serie · 40-45 min + cardio',
+  ex:[
+   {n:1,name:'Multi Press panca inclinata 30-40°',macc:'VS-S131 Multi Press',presa:'Media',sr:'4 × 8-10',rec:'2 min',note:'Priorità clavicolare a spalle fresche. In inclinata è sicurissimo anche da solo.'},
+   {n:2,name:'Chest Press (angolo/presa diversi da P1)',macc:'GO-S13 Chest Press',presa:'Più larga',sr:'3 × 10-12',rec:'90 sec',note:'Stesso attrezzo di Petto 1 ma più ripetizioni e presa più larga: stimolo metabolico, più petto esterno.'},
+   {n:3,name:'Croci ai cavi (altezza media)',macc:'G3-MS20 Cable Crossover',presa:'—',sr:'4 × 12-15',rec:'60-75 sec',note:'Classico crossover all\'altezza delle spalle. Focus su contrazione e picco al centro, tensione costante.'},
+   {n:4,name:'Croci ai cavi alti → basso (decline)',macc:'G3-MS20 Cable Crossover',presa:'—',sr:'3 × 12-15',rec:'60 sec',note:'Cavi dall\'alto verso il basso: unico angolo che colpisce la parte bassa/esterna. Chiude tutti i settori.'},
+  ]},
+ {key:'dorso1',cls:'dorso',label:'Dorso 1',focus:'Verticale / Ampiezza',vol:'~14 serie · 40-45 min + cardio',
+  ex:[
+   {n:1,name:'Trazioni assistite',macc:'VS-S601 Chin/Dip Assist',presa:'Prona, larga',sr:'4 × 6-10',rec:'2 min',note:'Il re della tirata verticale. Assistenza calibrata per restare in 6-10 rip pulite. Massima ampiezza. A spalle fresche.'},
+   {n:2,name:'Lat Pulldown',macc:'VS-S331',presa:'Prona, media',sr:'3 × 10-12',rec:'90 sec',note:'Complementare alle trazioni con angolo diverso. Petto alto, tira coi gomiti verso le tasche.'},
+   {n:3,name:'Incline Lever Row',macc:'MG-PL36 (piastre)',presa:'Neutra',sr:'4 × 8-10',rec:'2 min',note:'Rematore su binario, convergente: spessore in sicurezza. Petto appoggiato, niente stress lombare. Stringi le scapole.'},
+   {n:4,name:'Pullover ai cavi (braccia tese)',macc:'Cavi',presa:'Prona',sr:'3 × 12-15',rec:'60 sec',note:'Isolamento puro del gran dorsale, tensione costante. Chiude enfatizzando l\'allungamento.'},
+  ]},
+ {key:'dorso2',cls:'dorso',label:'Dorso 2',focus:'Orizzontale / Spessore',vol:'~13 serie · 40-45 min + cardio',
+  ex:[
+   {n:1,name:'Diverging Seated Row',macc:'VS-S34',presa:'Neutra, media',sr:'4 × 8-10',rec:'2 min',note:'Rematore divergente: ottima contrazione del centro-schiena. Esercizio spessore principale, a schiena fresca.'},
+   {n:2,name:'Seated Row (funzione row)',macc:'VS-S331',presa:'Larga, prona',sr:'3 × 10-12',rec:'90 sec',note:'Presa larga prona = enfasi su trapezio medio, romboidi e DELTOIDE POSTERIORE (tuo punto debole). Gomiti alti e larghi.'},
+   {n:3,name:'Lat Pulldown presa inversa',macc:'VS-S331',presa:'Supina, stretta',sr:'3 × 10-12',rec:'90 sec',note:'La dose di verticale della seduta. Presa supina = più dorsale basso + bicipite. Angolo diverso dalle trazioni.'},
+   {n:4,name:'Face pull ai cavi',macc:'Cavo alto, corda',presa:'Neutra',sr:'3 × 15-20',rec:'60 sec',note:'Deltoide posteriore + rotatori esterni + trapezio medio. Completa lo spessore e protegge la spalla. Alte rip.'},
+  ]},
+ {key:'spalle1',cls:'spalle',label:'Spalle 1',focus:'Forza / Pressata',vol:'~14 serie (12 senza frontali) · 40 min + cardio',
+  ex:[
+   {n:1,name:'Shoulder Press',macc:'MG-PL23 (piastre)',presa:'Neutra o prona',sr:'4 × 6-8',rec:'2 min',note:'Pressata principale a spalle fresche. Convergente su binario, sicura a cedimento. Neutra se la spalla è sensibile, prona per più carico.'},
+   {n:2,name:'Alzate laterali in piedi',macc:'Manubri',presa:'—',sr:'4 × 12-15',rec:'75 sec',note:'Il costruttore del centrale/ampiezza. Carico moderato, no slancio, mignolo leggermente più alto.'},
+   {n:3,name:'Reverse pec deck',macc:'G3-S22 Rear Delt/Fly',presa:'Neutra',sr:'4 × 15-20',rec:'60 sec',note:'PRIORITÀ POSTERIORE. Alte rip, porta indietro coi gomiti non con le mani. Gomiti leggermente flessi.'},
+   {n:4,name:'Alzate frontali ai cavi (o skip)',macc:'Cavo basso',presa:'Neutra',sr:'2 × 12-15',rec:'60 sec',note:'OPZIONALE. Falle solo se senti l\'anteriore carente; altrimenti salta (già stimolato dal petto). Carico leggero.'},
+  ]},
+ {key:'spalle2',cls:'spalle',label:'Spalle 2',focus:'Isolamento / Metabolica',vol:'~15 serie · 40 min + cardio',
+  ex:[
+   {n:1,name:'Multi Press (lento avanti verticale)',macc:'VS-S131',presa:'Prona, media',sr:'4 × 8-10',rec:'2 min',note:'Pressata a barra guidata, angolo verticale puro (diverso dalla convergente di Spalle 1). A spalle fresche. Sicurissimo da solo.'},
+   {n:2,name:'Alzate laterali ai cavi',macc:'Cavo basso',presa:'—',sr:'4 × 12-15',rec:'60-75 sec',note:'Centrale di nuovo, ma coi cavi: tensione costante anche in basso, dove coi manubri il carico si scarica.'},
+   {n:3,name:'Alzate posteriori su panca inclinata',macc:'Manubri',presa:'Neutra',sr:'4 × 15-20',rec:'60 sec',note:'PRIORITÀ POSTERIORE, angolo diverso dal reverse pec deck. Petto appoggiato, manubri larghi, no slancio.'},
+   {n:4,name:'Face pull ai cavi',macc:'Cavo alto, corda',presa:'Neutra',sr:'3 × 15-20',rec:'60 sec',note:'Posteriore + rotatori esterni + trapezio medio. Chiude proteggendo la spalla. Tira verso la fronte, gomiti alti.'},
+  ]},
+ {key:'braccia1',cls:'braccia',label:'Braccia 1',focus:'Picco / Spessore',vol:'4 bi + 4 tri · 25-30 min + cardio',
+  ex:[
+   {n:1,name:'Curl bilanciere in piedi',macc:'Bilanciere (o MG-A71)',presa:'Prona / EZ',sr:'4 × 8-10',rec:'90 sec',note:'BICIPITE, braccio in linea: costruttore di massa principale. A braccia fresche, carico serio ma pulito, no slancio.'},
+   {n:2,name:'Estensioni sopra la testa (french press)',macc:'Cavo (o manubrio)',presa:'Neutra / corda',sr:'4 × 10-12',rec:'75 sec',note:'TRICIPITE, capo lungo in allungamento (braccio sopra la testa). Il capo lungo è il più voluminoso: qui lo stiri a fondo.'},
+   {n:3,name:'Curl alla panca Scott / macchina',macc:'VS-S40 Bicep Curl',presa:'Prona',sr:'3 × 10-12',rec:'60 sec',note:'BICIPITE, braccio avanti al busto: enfasi sul picco (capo corto). La macchina blocca lo slancio, contrazione pulita.'},
+   {n:4,name:'Pushdown ai cavi',macc:'Cavo alto',presa:'Prona / corda',sr:'3 × 12-15',rec:'60 sec',note:'TRICIPITE, capo laterale (braccio lungo il corpo). Alte rip, gomiti fermi ai fianchi, estensione completa.'},
+  ]},
+ {key:'braccia2',cls:'braccia',label:'Braccia 2',focus:'Allungamento / Dettaglio',vol:'4 bi + 4 tri · 25-30 min + cardio',
+  ex:[
+   {n:1,name:'Dip alle parallele assistite',macc:'VS-S601 Chin/Dip Assist',presa:'—',sr:'4 × 8-10',rec:'90 sec',note:'TRICIPITE multiarticolare, tutti e tre i capi sotto carico. A braccia fresche. Busto verticale per enfatizzare il tricipite.'},
+   {n:2,name:'Curl su panca inclinata',macc:'Manubri',presa:'Supina',sr:'4 × 10-12',rec:'75 sec',note:'BICIPITE, braccio dietro al busto: massimo allungamento del capo lungo. Angolo opposto allo Scott. Schiena appoggiata, no cheating.'},
+   {n:3,name:'Curl martello (hammer)',macc:'Manubri o corda al cavo',presa:'Neutra',sr:'3 × 10-12',rec:'60 sec',note:'BRACHIALE + avambraccio: spessore del braccio e salute del gomito. Presa neutra, copre l\'angolo che i curl proni non toccano.'},
+   {n:4,name:'Standing Arm Curl overload / cavo alto',macc:'MG-A71 o cavo',presa:'Supina',sr:'3 × 12-15',rec:'60 sec',note:'Chiusura bicipite in tensione costante. La MG-A71 dà un buon overload; in alternativa cavi alti per la contrazione di picco.'},
+  ]},
+ {key:'gambe',cls:'gambe',label:'Gambe',focus:'Forza / Mantenimento (1×/sett)',vol:'~14-15 serie · 40-45 min',
+  ex:[
+   {n:1,name:'Squat (o pressa se scarico)',macc:'Bilanciere / Multipower',presa:'—',sr:'4 × 6-8',rec:'2-2,5 min',note:'Fondamentale a gambe fresche. Ordine squat → curl → pressa per dare priorità ai femorali (tuo punto debole da runner).'},
+   {n:2,name:'Leg curl (femorali)',macc:'Macchina',presa:'—',sr:'4 × 10-12',rec:'90 sec',note:'PRIORITÀ FEMORALI: deboli rispetto ai quadricipiti (pattern tipico del runner). Messo presto, prima della pressa.'},
+   {n:3,name:'Leg press',macc:'Macchina',presa:'—',sr:'3 × 10-12',rec:'2 min',note:'Quadricipite in sicurezza. Non scendere oltre il comfort articolare. Piedi a media larghezza.'},
+   {n:4,name:'Calf raise + core',macc:'Macchina / corpo libero',presa:'—',sr:'3-4 × 12-20',rec:'45-60 sec',note:'Polpacci (cruciali per il runner) + core intuitivo. NB: niente lunges/stacchi rumeni come da tue indicazioni.'},
+  ]},
+];
+
+let data = load();
+let viewYear, viewMonth;
+let selDay=null, selType=null, editId=null;
+
+function load(){ try{return JSON.parse(localStorage.getItem(STORE))||[];}catch(e){return [];} }
+function save(){ localStorage.setItem(STORE, JSON.stringify(data)); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+
+function pad(n){return String(n).padStart(2,'0');}
+function dayKey(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function toLocalInput(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); }
+
+function init(){
+  const now=new Date(); viewYear=now.getFullYear(); viewMonth=now.getMonth();
+  const dowRow=document.getElementById('dowRow');
+  DOW.forEach(d=>{const el=document.createElement('div');el.className='dow';el.textContent=d;dowRow.appendChild(el);});
+  document.getElementById('prev').onclick=()=>{viewMonth--;if(viewMonth<0){viewMonth=11;viewYear--;}render();};
+  document.getElementById('next').onclick=()=>{viewMonth++;if(viewMonth>11){viewMonth=0;viewYear++;}render();};
+  document.getElementById('goToday').onclick=()=>{const n=new Date();viewYear=n.getFullYear();viewMonth=n.getMonth();render();};
+  document.getElementById('cancelBtn').onclick=closeSheet;
+  document.getElementById('saveBtn').onclick=saveEntry;
+  document.getElementById('overlay').onclick=(e)=>{if(e.target.id==='overlay')closeSheet();};
+  document.getElementById('exportBtn').onclick=exportData;
+  document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
+  document.getElementById('importFile').onchange=importData;
+  document.getElementById('tabCal').onclick=()=>switchTab('cal');
+  document.getElementById('tabSched').onclick=()=>switchTab('sched');
+  buildPicker();
+  renderSchede();
+  render();
+}
+
+function switchTab(which){
+  const cal=which==='cal';
+  document.getElementById('tabCal').classList.toggle('active',cal);
+  document.getElementById('tabSched').classList.toggle('active',!cal);
+  document.getElementById('viewCal').classList.toggle('active',cal);
+  document.getElementById('viewSched').classList.toggle('active',!cal);
+  window.scrollTo(0,0);
+}
+
+function renderSchede(){
+  const list=document.getElementById('schedList');list.innerHTML='';
+  SCHEDE.forEach(s=>{
+    const acc=document.createElement('div');
+    acc.className='acc';acc.style.borderLeftColor=CLS_COLOR[s.cls];
+    const head=document.createElement('div');head.className='acc-head';
+    head.innerHTML=`<span class="sw" style="background:${CLS_COLOR[s.cls]}"></span>
+      <span class="ttl">${s.label}</span><span class="foc">${s.focus}</span>
+      <span class="chev">›</span>`;
+    head.onclick=()=>acc.classList.toggle('open');
+    const body=document.createElement('div');body.className='acc-body';
+    s.ex.forEach(e=>{
+      const ex=document.createElement('div');ex.className='ex';
+      let meta=`<span><b>Serie:</b> ${e.sr}</span><span><b>Rec:</b> ${e.rec}</span><span><b>Macchina:</b> ${e.macc}</span>`;
+      if(e.presa&&e.presa!=='—')meta+=`<span><b>Presa:</b> ${e.presa}</span>`;
+      ex.innerHTML=`<div class="exhead"><span class="exnum">${e.n}</span><span class="exname">${e.name}</span></div>
+        <div class="exmeta">${meta}</div>
+        <div class="exnote">${e.note}</div>`;
+      body.appendChild(ex);
+    });
+    const vol=document.createElement('div');vol.className='acc-vol';vol.textContent='Volume: '+s.vol;
+    body.appendChild(vol);
+    acc.appendChild(head);acc.appendChild(body);
+    list.appendChild(acc);
+  });
+}
+
+function buildPicker(){
+  const p=document.getElementById('picker');p.innerHTML='';
+  GROUPS.forEach(g=>{
+    const b=document.createElement('button');
+    b.className='opt';b.dataset.key=g.key;
+    b.innerHTML=`<span class="swatch" style="background:${CLS_COLOR[g.cls]}"></span>${g.label}`;
+    b.onclick=()=>{selType=g.key;[...p.children].forEach(c=>c.classList.remove('sel'));b.classList.add('sel');};
+    p.appendChild(b);
+  });
+}
+
+function render(){
+  document.getElementById('monthLabel').textContent=MONTHS[viewMonth]+' '+viewYear;
+  const grid=document.getElementById('calGrid');grid.innerHTML='';
+  const first=new Date(viewYear,viewMonth,1);
+  let startDow=(first.getDay()+6)%7; // lun=0
+  const daysInMonth=new Date(viewYear,viewMonth+1,0).getDate();
+  const todayKey=dayKey(new Date());
+
+  for(let i=0;i<startDow;i++){const e=document.createElement('div');e.className='cell empty';grid.appendChild(e);}
+  for(let d=1;d<=daysInMonth;d++){
+    const cellDate=new Date(viewYear,viewMonth,d);
+    const k=dayKey(cellDate);
+    const cell=document.createElement('div');cell.className='cell';
+    if(k===todayKey)cell.classList.add('today');
+    cell.innerHTML=`<span class="dnum">${d}</span>`;
+    const dayEntries=data.filter(e=>e.day===k).sort((a,b)=>a.dt.localeCompare(b.dt));
+    const tags=document.createElement('div');tags.className='tags';
+    dayEntries.slice(0,3).forEach(e=>{
+      const g=GROUPS.find(x=>x.key===e.type);
+      const t=document.createElement('div');t.className='tag '+g.cls;t.textContent=g.label;tags.appendChild(t);
+    });
+    if(dayEntries.length>3){const m=document.createElement('div');m.className='more';m.textContent='+'+(dayEntries.length-3);tags.appendChild(m);}
+    cell.appendChild(tags);
+    cell.onclick=()=>openSheet(k,cellDate);
+    grid.appendChild(cell);
+  }
+  renderCounters();
+  renderStreak();
+}
+
+function renderCounters(){
+  const list=document.getElementById('counterList');list.innerHTML='';
+  const now=new Date();
+  MUSCLE.forEach(m=>{
+    // ultima entry tra le sue keys
+    const entries=data.filter(e=>m.keys.includes(e.type));
+    let last=null;
+    entries.forEach(e=>{const t=new Date(e.dt);if(!last||t>last)last=t;});
+    const row=document.createElement('div');row.className='ctr';
+    row.style.borderLeftColor=CLS_COLOR[m.cls];
+    let hours=null,dotCls='none',pct=0;
+    if(last){
+      hours=Math.floor((now-last)/3600000);
+      if(m.group==='riposo'){dotCls='green';}
+      else if(hours<=m.green){dotCls='green';pct=Math.min(100,hours/m.green*100);}
+      else if(hours<=m.yellow){dotCls='yellow';pct=100;}
+      else {dotCls='red';pct=100;}
+    }
+    const barColor=dotCls==='green'?'var(--green)':dotCls==='yellow'?'var(--yellow)':dotCls==='red'?'var(--red)':'#4a4234';
+    row.innerHTML=`
+      <span class="dot ${dotCls}"></span>
+      <span class="name">${m.label}</span>
+      <span class="bar"><span style="width:${pct}%;background:${barColor}"></span></span>
+      <span class="time">
+        <span class="h">${hours===null?'—':hours+'h'}</span>
+        <span class="lbl">${hours===null?'mai':'fa'}</span>
+      </span>`;
+    list.appendChild(row);
+  });
+}
+
+function renderStreak(){
+  // conteggio allenamenti (no riposo) ultimi 7gg
+  const now=new Date();const wk=new Date(now-6*86400000);
+  const cnt=data.filter(e=>e.type!=='riposo'&&new Date(e.dt)>=wk).length;
+  document.getElementById('streak').textContent=cnt+' sess. / 7gg';
+}
+
+function openSheet(k,cellDate){
+  selDay=k;selType=null;editId=null;
+  document.getElementById('sheetTitle').textContent='Registra';
+  const [y,mo,dd]=k.split('-');
+  document.getElementById('sheetDate').textContent=`${dd} ${MONTHS[+mo-1]} ${y}`;
+  // datetime default: se è oggi usa ora corrente, altrimenti mezzogiorno di quel giorno
+  const now=new Date();
+  let dflt;
+  if(k===dayKey(now)) dflt=now;
+  else dflt=new Date(cellDate.getFullYear(),cellDate.getMonth(),cellDate.getDate(),12,0);
+  document.getElementById('dtInput').value=toLocalInput(dflt);
+  [...document.getElementById('picker').children].forEach(c=>c.classList.remove('sel'));
+  renderExisting(k);
+  document.getElementById('overlay').classList.add('on');
+}
+
+function renderExisting(k){
+  const wrap=document.getElementById('existingWrap');wrap.innerHTML='';
+  const dayEntries=data.filter(e=>e.day===k).sort((a,b)=>a.dt.localeCompare(b.dt));
+  if(dayEntries.length===0){
+    wrap.innerHTML='<div class="empty-note">Nessun allenamento questo giorno. Scegli sotto e salva.</div>';
+    return;
+  }
+  dayEntries.forEach(e=>{
+    const g=GROUPS.find(x=>x.key===e.type);
+    const t=new Date(e.dt);
+    const row=document.createElement('div');row.className='row';
+    row.innerHTML=`<span class="sw" style="background:${CLS_COLOR[g.cls]}"></span>${g.label}
+      <span class="t">${pad(t.getHours())}:${pad(t.getMinutes())}</span>
+      <button class="del" data-id="${e.id}">×</button>`;
+    row.querySelector('.del').onclick=()=>{data=data.filter(x=>x.id!==e.id);save();renderExisting(k);render();};
+    wrap.appendChild(row);
+  });
+}
+
+function saveEntry(){
+  if(!selType){flashPicker();return;}
+  const dtVal=document.getElementById('dtInput').value;
+  if(!dtVal)return;
+  const d=new Date(dtVal);
+  data.push({id:uid(),type:selType,dt:dtVal,day:dayKey(d)});
+  save();
+  // reset per aggiungerne un altro velocemente, ma chiudo per semplicità
+  render();
+  closeSheet();
+}
+
+function flashPicker(){
+  const p=document.getElementById('picker');
+  p.style.transition='outline .1s';p.style.outline='2px solid var(--accent)';p.style.outlineOffset='4px';p.style.borderRadius='8px';
+  setTimeout(()=>{p.style.outline='none';},600);
+}
+
+function closeSheet(){document.getElementById('overlay').classList.remove('on');}
+
+function exportData(){
+  const blob=new Blob([JSON.stringify({app:'diario_allenamenti',version:1,exported:new Date().toISOString(),entries:data},null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download='backup_allenamenti_'+dayKey(new Date())+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function importData(e){
+  const file=e.target.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const parsed=JSON.parse(r.result);
+      const incoming=Array.isArray(parsed)?parsed:parsed.entries;
+      if(!Array.isArray(incoming))throw new Error('formato');
+      // merge per id, evita duplicati
+      const ids=new Set(data.map(x=>x.id));
+      let added=0;
+      incoming.forEach(it=>{
+        if(it&&it.type&&it.dt){
+          const id=it.id||uid();
+          if(!ids.has(id)){
+            data.push({id,type:it.type,dt:it.dt,day:it.day||dayKey(new Date(it.dt))});
+            ids.add(id);added++;
+          }
+        }
+      });
+      save();render();
+      alert('Importati '+added+' allenamenti.');
+    }catch(err){alert('File non valido. Serve un backup esportato da questa app.');}
+    e.target.value='';
+  };
+  r.readAsText(file);
+}
+
+init();
+</script>
+</body>
+</html>
